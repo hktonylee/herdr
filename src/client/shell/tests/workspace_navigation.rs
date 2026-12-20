@@ -1,5 +1,71 @@
 use super::*;
 
+#[test]
+fn session_tab_keys_wrap_using_the_calling_view() {
+    use crate::input::TerminalKey;
+
+    let config: Config = toml::from_str(
+        r#"
+[keys]
+previous_session_tab = "ctrl+,"
+next_session_tab = "ctrl+."
+previous_tab = "ctrl+u"
+next_tab = "ctrl+o"
+"#,
+    )
+    .unwrap();
+    assert!(config.collect_diagnostics().is_empty());
+    let default_keys = Config::default().keybinds();
+    assert!(default_keys.previous_session_tab.bindings.is_empty());
+    assert!(default_keys.next_session_tab.bindings.is_empty());
+
+    let mut projection = workspaces(2);
+    for (tab_id, workspace_id) in [("tab_2", "ws_1"), ("tab_3", "ws_2")] {
+        let mut tab = projection.tabs[0].clone();
+        tab.tab_id = tab_id.into();
+        tab.workspace_id = workspace_id.into();
+        tab.focused = false;
+        projection.tabs.push(tab);
+    }
+    projection.workspaces[1].active_tab_id = "tab_3".into();
+
+    for (current_tab, current_workspace, key, expected_tab) in [
+        ("tab_1", "ws_1", ',', "tab_3"),
+        ("tab_1", "ws_1", '.', "tab_2"),
+        ("tab_2", "ws_1", '.', "tab_3"),
+        ("tab_3", "ws_2", '.', "tab_1"),
+        ("tab_3", "ws_2", ',', "tab_2"),
+        ("tab_1", "ws_1", 'u', "tab_2"),
+        ("tab_2", "ws_1", 'o', "tab_1"),
+    ] {
+        let mut projected = projection.clone();
+        projected.focused_workspace_id = Some(current_workspace.into());
+        projected.focused_tab_id = Some(current_tab.into());
+        for workspace in &mut projected.workspaces {
+            workspace.focused = workspace.workspace_id == current_workspace;
+            if workspace.focused {
+                workspace.active_tab_id = current_tab.into();
+            }
+        }
+        for tab in &mut projected.tabs {
+            tab.focused = tab.tab_id == current_tab;
+        }
+        let mut state = ClientShellState::new(ClientShellConfig::from_config(&config));
+        state.set_snapshot(Box::new(projected));
+        let outcome = state.handle_raw_events(vec![RawInputEvent::Key(TerminalKey::new(
+            KeyCode::Char(key),
+            KeyModifiers::CONTROL,
+        ))]);
+        let [ClientShellAction::Endpoint { request, .. }] = outcome.actions.as_slice() else {
+            panic!("expected a calling-client request for {current_tab} {key}");
+        };
+        let crate::api::schema::Method::TabFocus(target) = &request.method else {
+            panic!("expected tab.focus for {current_tab} {key}");
+        };
+        assert_eq!(target.tab_id, expected_tab);
+    }
+}
+
 fn workspaces(count: usize) -> ClientShellSnapshot {
     let mut projected = snapshot();
     projected.workspaces = (1..=count)

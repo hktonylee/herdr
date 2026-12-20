@@ -160,6 +160,14 @@ A binding may also be an array when one action needs multiple shortcuts:
 next_tab = ["prefix+n", "ctrl+alt+]"]
 ```
 
+To cycle across all workspaces in the current session, bind `previous_session_tab` and `next_session_tab`. These shortcuts wrap at either end of the session and change focus only in the client that pressed the key. Both are unset by default.
+
+```toml
+[keys]
+previous_session_tab = "ctrl+,"
+next_session_tab = "ctrl+."
+```
+
 Optional actions are unset by default. Bind them with `prefix+` for prefix-mode behavior, or use an explicit modified chord when you intentionally want a direct shortcut. For example, tmux-style one-keystroke pane resizing without entering resize mode:
 
 ```toml

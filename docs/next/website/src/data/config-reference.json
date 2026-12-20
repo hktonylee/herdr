@@ -662,6 +662,18 @@
           "description": "Select the next tab."
         },
         {
+          "key": "keys.previous_session_tab",
+          "type": "keybinding",
+          "default": "unset",
+          "description": "Select the previous tab across workspaces in the current session. Wraps around and changes focus only in the calling client."
+        },
+        {
+          "key": "keys.next_session_tab",
+          "type": "keybinding",
+          "default": "unset",
+          "description": "Select the next tab across workspaces in the current session. Wraps around and changes focus only in the calling client."
+        },
+        {
           "key": "keys.move_tab_previous",
           "type": "keybinding",
           "default": "unset",

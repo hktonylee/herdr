@@ -972,15 +972,25 @@ impl ClientShellState {
                     tab_id: tabs.get(index)?.tab_id.clone(),
                 }))
             }
-            KeybindAction::PreviousTab | KeybindAction::NextTab => {
+            KeybindAction::PreviousTab
+            | KeybindAction::NextTab
+            | KeybindAction::PreviousSessionTab
+            | KeybindAction::NextSessionTab => {
+                let across_workspaces = matches!(
+                    action,
+                    KeybindAction::PreviousSessionTab | KeybindAction::NextSessionTab
+                );
                 let tabs = snapshot
                     .tabs
                     .iter()
-                    .filter(|tab| tab.workspace_id == focused_workspace)
+                    .filter(|tab| across_workspaces || tab.workspace_id == focused_workspace)
                     .collect::<Vec<_>>();
                 let focused_tab = focused_tab?;
                 let current = tabs.iter().position(|tab| tab.tab_id == focused_tab)?;
-                let delta = if action == KeybindAction::PreviousTab {
+                let delta = if matches!(
+                    action,
+                    KeybindAction::PreviousTab | KeybindAction::PreviousSessionTab
+                ) {
                     -1
                 } else {
                     1
