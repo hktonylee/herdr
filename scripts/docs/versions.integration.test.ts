@@ -57,7 +57,6 @@ describe('documentation release publishing', () => {
       source: 'docs/next/website/src/content/docs',
     });
 
-    await write(root, 'distribution/latest.json', '{"version":"1.0.0"}\n');
     runScript(root, ['check']);
 
     const correctedDocs = '---\ntitle: Documentation\n---\n\ncorrected docs\n';
