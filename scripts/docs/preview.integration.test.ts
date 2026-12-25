@@ -26,11 +26,11 @@ describe('preview documentation snapshots', () => {
     const root = await fixture();
     const commit = git(root, ['rev-parse', 'HEAD']).trim();
     await write(root, 'docs/preview/website/stale.mdx', 'stale\n');
-    await writeManifest(root, commit);
 
     runScript(root, ['snapshot', commit]);
     runScript(root, ['check']);
 
+    expect(await read(root, 'docs/preview/source-commit')).toBe(commit + '\n');
     expect(await read(root, 'docs/preview/website/src/content/docs/index.mdx')).toBe(
       'selected preview\n',
     );
@@ -40,7 +40,6 @@ describe('preview documentation snapshots', () => {
   test('rejects snapshot drift', async () => {
     const root = await fixture();
     const commit = git(root, ['rev-parse', 'HEAD']).trim();
-    await writeManifest(root, commit);
     runScript(root, ['snapshot', commit]);
     await write(root, 'docs/preview/website/src/content/docs/index.mdx', 'changed\n');
 
@@ -59,20 +58,6 @@ async function fixture() {
   git(root, ['add', '.']);
   git(root, ['commit', '-qm', 'preview fixture']);
   return root;
-}
-
-async function writeManifest(root: string, commit: string) {
-  await write(
-    root,
-    'distribution/preview.json',
-    `${JSON.stringify({
-      schema_version: 1,
-      channel: 'preview',
-      build_id: 'test-build',
-      commit,
-      builds: { 'test-build': { commit, tag: 'preview-test-build' } },
-    })}\n`,
-  );
 }
 
 async function write(root: string, path: string, content: string) {
