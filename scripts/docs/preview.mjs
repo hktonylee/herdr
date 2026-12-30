@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
@@ -16,7 +16,7 @@ const repoRoot = process.env.HERDR_DOCS_REPO_ROOT
 const git = createGit(repoRoot);
 const sourceRoot = 'docs/next/website';
 const snapshotRoot = resolve(repoRoot, 'docs/preview/website');
-const manifestPath = resolve(repoRoot, 'distribution/preview.json');
+const sourceCommitPath = resolve(repoRoot, 'docs/preview/source-commit');
 const fullShaPattern = /^[0-9a-f]{40}$/;
 
 export async function snapshotPreview(ref) {
@@ -28,33 +28,23 @@ export async function snapshotPreview(ref) {
     throw new Error(`${commit} does not contain the staged config reference`);
   }
   await extractGitTree(git, commit, sourceRoot, snapshotRoot);
+  await writeFile(sourceCommitPath, commit + '\n');
   process.stdout.write(`snapshotted preview documentation from ${commit}\n`);
 }
 
 export async function checkPreview() {
-  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-  if (manifest.schema_version !== 1 || manifest.channel !== 'preview') {
-    throw new Error(`${manifestPath} has an unsupported schema`);
+  const commit = (await readFile(sourceCommitPath, 'utf8')).trim();
+  if (!fullShaPattern.test(commit)) {
+    throw new Error(`${sourceCommitPath} must contain a full preview commit SHA`);
   }
-  if (typeof manifest.commit !== 'string' || !fullShaPattern.test(manifest.commit)) {
-    throw new Error(`${manifestPath} must contain a full preview commit SHA`);
+  if (!gitPathExists(git, commit, `${sourceRoot}/src/content/docs`)) {
+    throw new Error(`${commit} does not contain staged website documentation`);
   }
-  const build = manifest.builds?.[manifest.build_id];
-  if (!build || build.commit !== manifest.commit) {
-    throw new Error(`${manifestPath} active build does not match its preview commit`);
+  if (!gitPathExists(git, commit, `${sourceRoot}/src/data/config-reference.json`)) {
+    throw new Error(`${commit} does not contain the staged config reference`);
   }
-  const expectedTag = `preview-${manifest.build_id}`;
-  if (build.tag !== expectedTag) {
-    throw new Error(`${manifestPath} active build tag does not match ${expectedTag}`);
-  }
-  if (!gitPathExists(git, manifest.commit, `${sourceRoot}/src/content/docs`)) {
-    throw new Error(`${manifest.commit} does not contain staged website documentation`);
-  }
-  if (!gitPathExists(git, manifest.commit, `${sourceRoot}/src/data/config-reference.json`)) {
-    throw new Error(`${manifest.commit} does not contain the staged config reference`);
-  }
-  await compareGitTree(git, manifest.commit, sourceRoot, snapshotRoot);
-  process.stdout.write(`validated preview documentation snapshot ${manifest.commit}\n`);
+  await compareGitTree(git, commit, sourceRoot, snapshotRoot);
+  process.stdout.write(`validated preview documentation snapshot ${commit}\n`);
 }
 
 async function main() {

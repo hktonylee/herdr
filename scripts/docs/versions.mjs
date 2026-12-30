@@ -129,11 +129,6 @@ export async function checkVersions() {
     throw new Error(`${manifestPath} has an unsupported schema`);
   }
 
-  const latest = JSON.parse(await readFile(latestManifestPath, 'utf8')).version;
-  if (manifest.current !== normalizeVersion(latest)) {
-    throw new Error(`docs current version ${manifest.current} does not match distribution latest ${latest}`);
-  }
-
   const expectedOrder = sortVersionsNewestFirst(manifest.versions).map(({ version }) => version);
   if (JSON.stringify(manifest.versions.map(({ version }) => version)) !== JSON.stringify(expectedOrder)) {
     throw new Error('documentation versions are not sorted newest first');
