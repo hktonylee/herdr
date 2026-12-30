@@ -85,6 +85,15 @@ jobs:
           components: rustfmt,clippy
           targets: x86_64-pc-windows-msvc
 
+      - name: Ensure unzip is available for Rust tool installation
+        if: matrix.kind == 'windows'
+        shell: bash
+        run: |
+          if ! command -v unzip >/dev/null; then
+            choco install unzip --yes --no-progress
+          fi
+          command -v unzip
+
       - name: Install Rust tools
         uses: taiki-e/install-action@83ac0ad63c0167e6f06796fab0fce28db1bf3db0 # v2.87.22
         with:
