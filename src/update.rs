@@ -63,36 +63,45 @@ fn fake_release_notes_body(version: &str) -> String {
 // Version
 // ---------------------------------------------------------------------------
 
-/// Parsed semver version for comparison.
+/// Upstream version with an optional fork revision.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Version {
     pub major: u32,
     pub minor: u32,
     pub patch: u32,
+    pub revision: u32,
 }
 
 impl Version {
     pub fn parse(s: &str) -> Option<Self> {
         let s = s.strip_prefix('v').unwrap_or(s);
         let parts: Vec<&str> = s.split('.').collect();
-        if parts.len() != 3 {
+        if !matches!(parts.len(), 3 | 4) {
             return None;
         }
         Some(Self {
             major: parts[0].parse().ok()?,
             minor: parts[1].parse().ok()?,
             patch: parts[2].parse().ok()?,
+            revision: match parts.get(3) {
+                Some(value) => value.parse::<std::num::NonZeroU32>().ok()?.get(),
+                None => 0,
+            },
         })
     }
 
     pub fn current() -> Self {
-        Self::parse(crate::build_info::BASE_VERSION).expect("invalid CARGO_PKG_VERSION")
+        Self::parse(crate::build_info::stable_version()).expect("invalid Herdr version")
     }
 }
 
 impl std::fmt::Display for Version {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}.{}.{}", self.major, self.minor, self.patch)
+        write!(f, "{}.{}.{}", self.major, self.minor, self.patch)?;
+        if self.revision != 0 {
+            write!(f, ".{}", self.revision)?;
+        }
+        Ok(())
     }
 }
 
@@ -2708,7 +2717,8 @@ mod tests {
             Some(Version {
                 major: 1,
                 minor: 2,
-                patch: 3
+                patch: 3,
+                revision: 0,
             })
         );
     }
@@ -2720,13 +2730,27 @@ mod tests {
             Some(Version {
                 major: 0,
                 minor: 1,
-                patch: 0
+                patch: 0,
+                revision: 0,
             })
         );
     }
 
     #[test]
+    fn fork_versions_sort_numerically_within_upstream_versions() {
+        let versions = [
+            "0.9.5", "0.9.5.1", "0.9.5.2", "0.9.5.10", "0.9.6", "0.9.6.1",
+        ];
+        let parsed = versions.map(|s| Version::parse(&format!("v{s}")).unwrap());
+        assert!(parsed.windows(2).all(|pair| pair[0] < pair[1]));
+        assert_eq!(parsed.map(|v| v.to_string()), versions);
+    }
+
+    #[test]
     fn parse_version_invalid() {
+        assert_eq!(Version::parse("0.9.5.0"), None);
+        assert_eq!(Version::parse("0.9.5.x"), None);
+        assert_eq!(Version::parse("0.9.5.1.2"), None);
         assert_eq!(Version::parse("1.2"), None);
         assert_eq!(Version::parse("abc"), None);
         assert_eq!(Version::parse(""), None);
@@ -3601,6 +3625,7 @@ mod tests {
             major: 0,
             minor: 1,
             patch: 0,
+            revision: 0,
         };
         assert_eq!(v.to_string(), "0.1.0");
     }
