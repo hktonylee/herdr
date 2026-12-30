@@ -10,9 +10,13 @@ pub fn build_id() -> Option<&'static str> {
     non_empty(option_env!("HERDR_BUILD_ID"))
 }
 
+pub fn stable_version() -> &'static str {
+    non_empty(option_env!("HERDR_FORK_VERSION")).unwrap_or(BASE_VERSION)
+}
+
 pub fn version() -> String {
     match channel() {
-        "stable" => BASE_VERSION.to_string(),
+        "stable" => stable_version().to_string(),
         channel => match build_id() {
             Some(build_id) => format!("{BASE_VERSION}-{channel}.{build_id}"),
             None => format!("{BASE_VERSION}-{channel}"),

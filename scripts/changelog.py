@@ -59,13 +59,13 @@ def normalize_version(version: str) -> str:
     return version.strip().removeprefix("v")
 
 
-def parse_version(version: str) -> tuple[int, int, int]:
+def parse_version(version: str) -> tuple[int, ...]:
     normalized = normalize_version(version)
     parts = normalized.split(".")
-    if len(parts) != 3:
+    if len(parts) not in (3, 4) or (len(parts) == 4 and not re.fullmatch(r"[1-9][0-9]*", parts[3])):
         raise ChangelogError(f"invalid version: {version}")
     try:
-        return tuple(int(part) for part in parts)  # type: ignore[return-value]
+        return tuple(int(part) for part in parts)
     except ValueError as exc:
         raise ChangelogError(f"invalid version: {version}") from exc
 
